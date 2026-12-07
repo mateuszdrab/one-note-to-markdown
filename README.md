@@ -255,7 +255,7 @@ Folder names also reserve space for nested sections, subpages, and the selected 
 
 The app uses [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) for Markdown linting. Node.js and the CLI bundle are included, so it works out of the box with no additional setup.
 
-Conversion preserves literal brackets, Markdown-like text, and typed separator lines instead of interpreting them as links or formatting. Actual OneNote hyperlinks, formatting, and code remain functional. Text using OneNote's Consolas-based Code style exports as fenced code blocks when it occupies a paragraph, or inline code when used within prose. Necessary backslashes appear in Markdown source but not in the rendered text. These protections also apply when linting is disabled.
+Conversion preserves literal brackets, Markdown-like text, and typed separator lines instead of interpreting them as links or formatting. Actual OneNote hyperlinks, formatting, and code remain functional. OneNote `h1`-`h6` QuickStyles export as Markdown headings. Text using OneNote's Consolas-based Code style exports as fenced code blocks when it occupies a paragraph, or inline code when used within prose. Necessary backslashes appear in Markdown source but not in the rendered text. These protections also apply when linting is disabled.
 
 The page title, or the first actual H1 when there is no title, remains the only H1. Later H1 sections and their subordinate headings move down one level, capped at H6, without dropping their text. Tables preserve literal pipes and pad shorter rows to the widest source row. Inline code containing pipes uses safe HTML within table cells.
 

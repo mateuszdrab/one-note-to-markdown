@@ -1017,6 +1017,30 @@ public class OneNoteXmlToMarkdownConverterTests
     }
 
     [Fact]
+    public void Convert_HeadingQuickStyles_MapsToMarkdownHeadingLevels()
+    {
+        var xml = """
+            <one:Page xmlns:one="http://schemas.microsoft.com/office/onenote/2013/onenote">
+                <one:QuickStyleDef index="2" name="h1" font="Calibri" fontSize="16.0" />
+                <one:QuickStyleDef index="3" name="h2" font="Calibri" fontSize="14.0" />
+                <one:Outline><one:OEChildren>
+                    <one:OE quickStyleIndex="2"><one:T><![CDATA[Section heading]]></one:T></one:OE>
+                    <one:OE quickStyleIndex="3"><one:T><![CDATA[Subsection heading]]></one:T></one:OE>
+                    <one:OE><one:T><![CDATA[Regular paragraph]]></one:T></one:OE>
+                </one:OEChildren></one:Outline>
+            </one:Page>
+            """;
+
+        var markdown = _converter.Convert(xml, "", "assets", null, "test");
+
+        markdown.Split('\n').Where(line => line.StartsWith('#')).Should().Equal(
+            "# Section heading",
+            "## Subsection heading");
+        markdown.Should().Contain("Regular paragraph");
+        Lint(markdown).TrimEnd().Should().Be(markdown);
+    }
+
+    [Fact]
     public void Convert_MultipleH1Sections_KeepsTitleAndShiftsTheirHierarchy()
     {
         var html = "<h2>Overview</h2><h1>Details</h1><h2>Nested</h2><h3>Deep</h3><h4>Deeper</h4><h5>Fifth</h5><h6>Sixth</h6><h1>Another</h1><h2>Child</h2>";

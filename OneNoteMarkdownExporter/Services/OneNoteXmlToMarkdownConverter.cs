@@ -33,6 +33,7 @@ namespace OneNoteMarkdownExporter.Services
         private string _literalPlaceholderPrefix = "";
         private readonly List<(string Token, string Markdown)> _literalPlaceholders = new();
         private readonly HashSet<string> _codeQuickStyleIndices = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _headingQuickStyleLevels = new(StringComparer.Ordinal);
         private BinaryContentFetcher? _binaryContentFetcher;
 
         public OneNoteXmlToMarkdownConverter()
@@ -62,9 +63,16 @@ namespace OneNoteMarkdownExporter.Services
             if (doc.Root == null) return "";
 
             _codeQuickStyleIndices.Clear();
+            _headingQuickStyleLevels.Clear();
             foreach (var style in doc.Root.Elements(_ns + "QuickStyleDef"))
             {
                 var index = style.Attribute("index")?.Value;
+                var headingLevel = GetHeadingLevel(style.Attribute("name")?.Value);
+                if (headingLevel.HasValue && !string.IsNullOrWhiteSpace(index))
+                {
+                    _headingQuickStyleLevels[index] = headingLevel.Value;
+                }
+
                 if (string.Equals(style.Attribute("name")?.Value, "code", StringComparison.OrdinalIgnoreCase)
                     && IsCodeFontFamily(style.Attribute("font")?.Value ?? "")
                     && !string.IsNullOrWhiteSpace(index))
@@ -305,6 +313,7 @@ namespace OneNoteMarkdownExporter.Services
             var listElement = oe.Element(_ns + "List");
             bool isListItem = listElement != null && 
                 (listElement.Element(_ns + "Bullet") != null || listElement.Element(_ns + "Number") != null);
+            var headingLevel = GetHeadingLevel(oe);
 
             // Build content for this element
             var content = new StringBuilder();
@@ -336,6 +345,11 @@ namespace OneNoteMarkdownExporter.Services
                 {
                     html.Append("<li>");
                     html.Append(textContent);
+                }
+                else if (headingLevel.HasValue)
+                {
+                    html.Append($"<h{headingLevel.Value}>{textContent}</h{headingLevel.Value}>");
+                    html.AppendLine();
                 }
                 else
                 {
@@ -603,6 +617,23 @@ namespace OneNoteMarkdownExporter.Services
         {
             var index = element?.Attribute("quickStyleIndex")?.Value;
             return index != null && _codeQuickStyleIndices.Contains(index);
+        }
+
+        private int? GetHeadingLevel(XElement? element)
+        {
+            var index = element?.Attribute("quickStyleIndex")?.Value;
+            return index != null && _headingQuickStyleLevels.TryGetValue(index, out var level)
+                ? level
+                : null;
+        }
+
+        private static int? GetHeadingLevel(string? quickStyleName)
+        {
+            return quickStyleName is { Length: 2 }
+                && char.ToLowerInvariant(quickStyleName[0]) == 'h'
+                && quickStyleName[1] is >= '1' and <= '6'
+                    ? quickStyleName[1] - '0'
+                    : null;
         }
 
         private bool IsCodeTextElement(XElement textElement)
