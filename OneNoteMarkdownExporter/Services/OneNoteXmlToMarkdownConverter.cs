@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -788,7 +790,14 @@ namespace OneNoteMarkdownExporter.Services
 
                 // Decode and save
                 var imageBytes = System.Convert.FromBase64String(base64Data);
-                File.WriteAllBytes(filePath, imageBytes);
+                if (format is "emf" or "wmf")
+                {
+                    ConvertMetafileToPng(imageBytes, filePath);
+                }
+                else
+                {
+                    File.WriteAllBytes(filePath, imageBytes);
+                }
 
                 // Return HTML img tag
                 var relativePath = $"{_relativeAssetsPath}/{fileName}".Replace("\\", "/");
@@ -798,6 +807,20 @@ namespace OneNoteMarkdownExporter.Services
             {
                 return $"<p><em>[Image export failed: {System.Net.WebUtility.HtmlEncode(ex.Message)}]</em></p>";
             }
+        }
+
+        private static void ConvertMetafileToPng(byte[] imageBytes, string outputPath)
+        {
+            using var source = new MemoryStream(imageBytes);
+            using var metafile = new Metafile(source);
+            using var bitmap = new Bitmap(Math.Max(1, metafile.Width), Math.Max(1, metafile.Height));
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.Clear(Color.Transparent);
+                graphics.DrawImage(metafile, 0, 0, bitmap.Width, bitmap.Height);
+            }
+
+            bitmap.Save(outputPath, ImageFormat.Png);
         }
 
         private string ProcessAttachmentToHtml(XElement attachment, string pageId, int attachmentIndex)

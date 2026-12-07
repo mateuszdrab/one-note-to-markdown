@@ -1,4 +1,6 @@
 using System.IO;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using FluentAssertions;
@@ -623,6 +625,28 @@ public class OneNoteXmlToMarkdownConverterTests
     #region Image Tests
 
     [Fact]
+    public void Convert_EmfImage_WritesPngContent()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var assetsFolder = Path.Combine(tempRoot, "assets");
+        var emfBytes = CreateEmfImage();
+        var xml = CreatePageXml($"<one:Image format=\"emf\"><one:Data>{Convert.ToBase64String(emfBytes)}</one:Data></one:Image>");
+
+        try
+        {
+            var markdown = _converter.Convert(xml, assetsFolder, "assets", pagePrefix: "test");
+            var pngPath = Path.Combine(assetsFolder, "test_image_0001.png");
+
+            markdown.Should().Contain("assets/test_image_0001.png");
+            File.ReadAllBytes(pngPath).Take(8).Should().Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    [Fact]
     public void Convert_ImageWithCustomRelativeAssetsPath_UsesRelativeAssetsPathInMarkdown()
     {
         // Arrange
@@ -1184,6 +1208,35 @@ public class OneNoteXmlToMarkdownConverterTests
                     </one:OEChildren>
                 </one:Outline>
             </one:Page>";
+    }
+
+    private static byte[] CreateEmfImage()
+    {
+        using var stream = new MemoryStream();
+        using var referenceBitmap = new Bitmap(1, 1);
+        using var referenceGraphics = Graphics.FromImage(referenceBitmap);
+        var deviceContext = referenceGraphics.GetHdc();
+
+        try
+        {
+            using (var metafile = new Metafile(
+                stream,
+                deviceContext,
+                new Rectangle(0, 0, 20, 20),
+                MetafileFrameUnit.Pixel,
+                EmfType.EmfOnly))
+            using (var graphics = Graphics.FromImage(metafile))
+            {
+                graphics.Clear(Color.White);
+                graphics.DrawLine(Pens.Black, 0, 0, 20, 20);
+            }
+        }
+        finally
+        {
+            referenceGraphics.ReleaseHdc(deviceContext);
+        }
+
+        return stream.ToArray();
     }
 
     #endregion
