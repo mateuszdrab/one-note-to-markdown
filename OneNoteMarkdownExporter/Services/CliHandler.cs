@@ -39,6 +39,7 @@ namespace OneNoteMarkdownExporter.Services
             {
                 "--all", "--notebook", "--section", "--page", "--output", "-o",
                 "--assets-folder", "--asset-organization", "--overwrite", "--no-lint", "--lint-config",
+                "--save-page-xml",
                 "--no-preserve-dates", "--date-metadata", "--list", "--dry-run", "--verbose", "-v", "--quiet", "-q",
                 "--help", "-h", "-?", "--version"
             };
@@ -100,6 +101,11 @@ namespace OneNoteMarkdownExporter.Services
                 Description = "Overwrite existing files instead of creating numbered copies"
             };
 
+            var savePageXmlOption = new Option<bool>("--save-page-xml")
+            {
+                Description = "Save raw OneNote page XML alongside Markdown files (includes full page contents)"
+            };
+
             var noLintOption = new Option<bool>("--no-lint")
             {
                 Description = "Disable Markdown linting (markdownlint-cli2)"
@@ -150,6 +156,7 @@ namespace OneNoteMarkdownExporter.Services
             rootCommand.Options.Add(assetsFolderOption);
             rootCommand.Options.Add(assetOrganizationOption);
             rootCommand.Options.Add(overwriteOption);
+            rootCommand.Options.Add(savePageXmlOption);
             rootCommand.Options.Add(noLintOption);
             rootCommand.Options.Add(lintConfigOption);
             rootCommand.Options.Add(noPreserveDatesOption);
@@ -185,6 +192,7 @@ namespace OneNoteMarkdownExporter.Services
                     AssetsFolderPath = result.GetValue(assetsFolderOption),
                     AssetOrganizationMode = assetOrganizationMode,
                     Overwrite = result.GetValue(overwriteOption),
+                    PreservePageXml = result.GetValue(savePageXmlOption),
                     ApplyLinting = !result.GetValue(noLintOption),
                     LintConfigPath = result.GetValue(lintConfigOption),
                     PreserveDates = !result.GetValue(noPreserveDatesOption),

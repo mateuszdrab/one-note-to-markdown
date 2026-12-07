@@ -544,7 +544,7 @@ namespace OneNoteMarkdownExporter.Services
             var finalMdPath = pageContext.MarkdownFilePath;
 
             // Handle file existence based on overwrite setting
-            if (File.Exists(finalMdPath))
+            if (OutputFileExists(finalMdPath, options.PreservePageXml))
             {
                 if (options.Overwrite)
                 {
@@ -557,7 +557,7 @@ namespace OneNoteMarkdownExporter.Services
                 {
                     // Find a unique filename
                     int counter = 1;
-                    while (File.Exists(finalMdPath))
+                    while (OutputFileExists(finalMdPath, options.PreservePageXml))
                     {
                         finalMdPath = ExportPathSanitizer.GetSafeMarkdownFilePath(pageContext.MarkdownFolderPath, page.Name, page.Id, counter);
                         counter++;
@@ -616,6 +616,16 @@ namespace OneNoteMarkdownExporter.Services
                 }
 
                 File.WriteAllText(finalMdPath, markdown);
+                if (options.PreservePageXml)
+                {
+                    var xmlPath = Path.ChangeExtension(finalMdPath, ".xml");
+                    File.WriteAllText(xmlPath, pageXml);
+                    if (options.Verbose)
+                    {
+                        Report(progress, ExportProgressKind.Message, $"  Saved raw OneNote XML: {xmlPath}", result, page, xmlPath);
+                    }
+                }
+
                 ApplyPageTimestamps(finalMdPath, page, options, result, progress);
                 result.ExportedPages++;
                 Report(progress, ExportProgressKind.PageExported, $"  Exported successfully: {page.Name}", result, page, finalMdPath);
@@ -632,6 +642,12 @@ namespace OneNoteMarkdownExporter.Services
                 result.Failures.Add(failureDetails);
                 Report(progress, ExportProgressKind.PageFailed, $"  Error exporting '{page.Name}': {ex.Message}", result, page, finalMdPath, failureDetails);
             }
+        }
+
+        private static bool OutputFileExists(string markdownPath, bool preservePageXml)
+        {
+            return File.Exists(markdownPath)
+                || preservePageXml && File.Exists(Path.ChangeExtension(markdownPath, ".xml"));
         }
 
         private static void ValidateAssetsFolderPath(string assetsFolderPath)

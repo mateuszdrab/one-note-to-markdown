@@ -66,6 +66,7 @@ Double-click `OneNoteMarkdownExporter.exe` to launch the graphical interface.
    - **Apply Markdown linting** - Cleans up the output (can be toggled off)
    - **Preserve OneNote dates as file timestamps** - Sets exported `.md` Created and Modified dates from OneNote
    - **Add YAML front matter metadata** - Optional; changes Markdown content when enabled
+   - **Save raw OneNote page XML** - Optional; saves full page content, including embedded images, beside each Markdown file
 7. **Click Start Export**
 
 ## CLI Mode
@@ -84,6 +85,9 @@ OneNoteMarkdownExporter.exe --all --output "C:\MyExports"
 
 # Export images/assets to a custom folder
 OneNoteMarkdownExporter.exe --all --assets-folder "D:\OneNoteAssets"
+
+# Save raw OneNote page XML beside each Markdown file
+OneNoteMarkdownExporter.exe --page "<page-id>" --save-page-xml
 
 # Export with assets grouped per page
 OneNoteMarkdownExporter.exe --all --asset-organization page
@@ -111,6 +115,7 @@ OneNoteMarkdownExporter.exe --help
 | `--assets-folder <path>` | Folder for exported images/assets (default: `<output>\_assets`) |
 | `--asset-organization <mode>` | Asset organization mode: `centralized`, `notebook`, `section`, or `page` |
 | `--overwrite` | Overwrite existing files instead of creating numbered copies |
+| `--save-page-xml` | Save raw OneNote XML, including full page contents and embedded images, beside each Markdown file |
 
 #### Linting
 

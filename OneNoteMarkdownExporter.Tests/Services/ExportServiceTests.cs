@@ -10,6 +10,41 @@ namespace OneNoteMarkdownExporter.Tests.Services;
 public class ExportServiceTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportSelectedAsync_PreservesPageXmlOnlyWhenEnabled(bool preservePageXml)
+    {
+        var outputPath = CreateTempExportPath();
+        const string pageXml = "<one:Page xmlns:one=\"http://schemas.microsoft.com/office/onenote/2013/onenote\"><one:Outline /></one:Page>";
+        var source = new FakeOneNoteExportSource { PageXml = pageXml };
+        var service = new ExportService(source, new RecordingMarkdownConverter(), new PassthroughMarkdownLintService());
+        var options = new ExportOptions
+        {
+            OutputPath = outputPath,
+            ApplyLinting = false,
+            Overwrite = true,
+            PreservePageXml = preservePageXml
+        };
+        var xmlPath = Path.Combine(outputPath, "Project Notebook", "Meeting Notes", "Planning Page.xml");
+
+        try
+        {
+            var result = await service.ExportSelectedAsync(CreateSelectedHierarchy(), options);
+
+            result.Success.Should().BeTrue();
+            File.Exists(xmlPath).Should().Be(preservePageXml);
+            if (preservePageXml)
+            {
+                File.ReadAllText(xmlPath).Should().Be(pageXml);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+        }
+    }
+
+    [Theory]
     [InlineData(AssetOrganizationMode.Centralized, @"..\..\_assets", @"_assets")]
     [InlineData(AssetOrganizationMode.Notebook, @"..\_assets_ProjectNotebook", @"Project Notebook\_assets_ProjectNotebook")]
     [InlineData(AssetOrganizationMode.Section, @"_assets_MeetingNotes", @"Project Notebook\Meeting Notes\_assets_MeetingNotes")]

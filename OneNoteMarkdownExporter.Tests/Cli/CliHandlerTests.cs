@@ -303,6 +303,14 @@ public class CliHandlerTests
     }
 
     [Fact]
+    public void ShouldRunCli_WithSavePageXmlFlag_ReturnsTrue()
+    {
+        var result = CliHandler.ShouldRunCli(new[] { "--save-page-xml" });
+
+        result.Should().BeTrue();
+    }
+
+    [Fact]
     public void ShouldRunCli_WithNoPreserveDatesFlag_ReturnsTrue()
     {
         // Arrange

@@ -246,6 +246,7 @@ namespace OneNoteMarkdownExporter
                 OutputPath = rootPath,
                 AssetOrganizationMode = GetSelectedAssetOrganizationMode(),
                 Overwrite = OverwriteExistingBox.IsChecked == true,
+                PreservePageXml = PreservePageXmlBox.IsChecked == true,
                 ApplyLinting = LintMarkdownBox.IsChecked == true,
                 PreserveDates = PreserveDatesBox.IsChecked == true,
                 DateMetadataMode = YamlMetadataBox.IsChecked == true ? DateMetadataMode.Yaml : DateMetadataMode.None

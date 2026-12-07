@@ -47,6 +47,11 @@ namespace OneNoteMarkdownExporter.Services
         public bool Overwrite { get; set; } = false;
 
         /// <summary>
+        /// If true, save the raw OneNote page XML alongside each exported Markdown file.
+        /// </summary>
+        public bool PreservePageXml { get; set; } = false;
+
+        /// <summary>
         /// If true, apply Markdown linting/formatting to exported content using markdownlint-cli2.
         /// Linting errors are logged but do not prevent export.
         /// </summary>

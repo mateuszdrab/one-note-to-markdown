@@ -82,6 +82,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,16,8">
@@ -109,6 +110,11 @@
                             <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2">
                                 <CheckBox x:Name="YamlMetadataBox" Content="Add YAML front matter metadata" IsChecked="False" FontWeight="Normal" Margin="0,0,0,2"/>
                                 <TextBlock Text="Adds created and updated dates to the top of each Markdown file." TextWrapping="Wrap" Foreground="#666666" FontSize="11" Margin="22,0,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2">
+                                <CheckBox x:Name="PreservePageXmlBox" Content="Save raw OneNote page XML" IsChecked="False" FontWeight="Normal" Margin="0,0,0,2"/>
+                                <TextBlock Text="Writes full page contents, including embedded images, beside each Markdown file." TextWrapping="Wrap" Foreground="#666666" FontSize="11" Margin="22,0,0,0"/>
                             </StackPanel>
                         </Grid>
                     </GroupBox>

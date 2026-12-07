@@ -51,7 +51,8 @@ namespace OneNoteMarkdownExporter.Services
                     var nameLength = _options.Overwrite
                         ? ExportPathSanitizer.GetMinimumComponentLength(item.Name)
                         : ExportPathSanitizer.HashLength;
-                    minimumFileLength = 1 + nameLength + ".md".Length;
+                    minimumFileLength = 1 + nameLength
+                        + (_options.PreservePageXml ? ".xml".Length : ".md".Length);
                 }
 
                 var rootLength = _outputRoot.Length - (Path.EndsInDirectorySeparator(_outputRoot) ? 1 : 0);
