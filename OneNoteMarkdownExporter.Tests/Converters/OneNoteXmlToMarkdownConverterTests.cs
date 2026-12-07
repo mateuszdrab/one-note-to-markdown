@@ -938,6 +938,73 @@ public class OneNoteXmlToMarkdownConverterTests
     }
 
     [Fact]
+    public void Convert_ConsolasCodeParagraphs_CreatesOneFencedCodeBlock()
+    {
+        var xml = """
+            <one:Page xmlns:one="http://schemas.microsoft.com/office/onenote/2013/onenote">
+                <one:Outline><one:OEChildren>
+                    <one:OE><one:T style="font-family:Consolas"><![CDATA[if (left &lt; right) {]]></one:T></one:OE>
+                    <one:OE><one:T style="font-family:Consolas"><![CDATA[    return "[value]";]]></one:T></one:OE>
+                    <one:OE><one:T style="font-family:Consolas"><![CDATA[}]]></one:T></one:OE>
+                </one:OEChildren></one:Outline>
+            </one:Page>
+            """;
+
+        var markdown = _converter.Convert(xml, "", "assets", null, "test");
+
+        markdown.Should().Contain("```\nif (left < right) {\n    return \"[value]\";\n}\n```");
+        Lint(markdown).Should().Contain("```\nif (left < right) {\n    return \"[value]\";\n}\n```");
+    }
+
+    [Fact]
+    public void Convert_CodeQuickStyleIndex_CreatesOneFencedCodeBlock()
+    {
+        var xml = """
+            <one:Page xmlns:one="http://schemas.microsoft.com/office/onenote/2013/onenote">
+                <one:QuickStyleDef index="1" name="code" font="Consolas" fontSize="11.0" />
+                <one:Outline><one:OEChildren>
+                    <one:OE quickStyleIndex="1">
+                        <one:T><![CDATA["+Local": function(url, host, scheme) {]]></one:T>
+                    </one:OE>
+                    <one:OE quickStyleIndex="1">
+                        <one:T><![CDATA["use strict";]]></one:T>
+                        <one:OEChildren>
+                            <one:OE quickStyleIndex="1"><one:T><![CDATA[// local-only rule]]></one:T></one:OE>
+                            <one:OE quickStyleIndex="1"><one:T><![CDATA[return "https://example.com/acr";]]></one:T></one:OE>
+                        </one:OEChildren>
+                    </one:OE>
+                    <one:OE quickStyleIndex="1"><one:T><![CDATA[}]]></one:T></one:OE>
+                </one:OEChildren></one:Outline>
+            </one:Page>
+            """;
+
+        var markdown = _converter.Convert(xml, "", "assets", null, "test");
+
+        markdown.Should().Contain("```\n\"+Local\": function(url, host, scheme) {\n\"use strict\";\n// local-only rule\nreturn \"https://example.com/acr\";\n}\n```");
+        markdown.Should().NotContain("<https://example.com/acr>");
+    }
+
+    [Fact]
+    public void Convert_ConsolasSpanParagraph_CreatesFencedCodeBlock()
+    {
+        var xml = CreatePageXml("<one:T><![CDATA[<span style='font-family:Consolas'>var value = 1;</span>]]></one:T>");
+
+        var markdown = _converter.Convert(xml, "", "assets", null, "test");
+
+        markdown.Should().Contain("```\nvar value = 1;\n```");
+    }
+
+    [Fact]
+    public void Convert_ConsolasSpan_ConvertsToInlineCode()
+    {
+        var xml = CreatePageXml("<one:T><![CDATA[Run <span style='font-family:Consolas'>x &lt; 2</span> now]]></one:T>");
+
+        var markdown = _converter.Convert(xml, "", "assets", null, "test");
+
+        markdown.Should().Be("Run `x < 2` now");
+    }
+
+    [Fact]
     public void Convert_RealFormattingAndRules_PreservesFormatting()
     {
         var xml = CreatePageXml("<one:T><![CDATA[<strong>Strong</strong> <em>Emphasis</em><hr/><p>Text</p><hr/>]]></one:T>");

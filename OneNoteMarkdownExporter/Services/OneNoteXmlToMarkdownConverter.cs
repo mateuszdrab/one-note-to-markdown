@@ -32,6 +32,7 @@ namespace OneNoteMarkdownExporter.Services
         private int _imageCounter = 0;
         private string _literalPlaceholderPrefix = "";
         private readonly List<(string Token, string Markdown)> _literalPlaceholders = new();
+        private readonly HashSet<string> _codeQuickStyleIndices = new(StringComparer.Ordinal);
         private BinaryContentFetcher? _binaryContentFetcher;
 
         public OneNoteXmlToMarkdownConverter()
@@ -59,6 +60,18 @@ namespace OneNoteMarkdownExporter.Services
 
             var doc = XDocument.Parse(pageXml);
             if (doc.Root == null) return "";
+
+            _codeQuickStyleIndices.Clear();
+            foreach (var style in doc.Root.Elements(_ns + "QuickStyleDef"))
+            {
+                var index = style.Attribute("index")?.Value;
+                if (string.Equals(style.Attribute("name")?.Value, "code", StringComparison.OrdinalIgnoreCase)
+                    && IsCodeFontFamily(style.Attribute("font")?.Value ?? "")
+                    && !string.IsNullOrWhiteSpace(index))
+                {
+                    _codeQuickStyleIndices.Add(index);
+                }
+            }
 
             // Build HTML first, then convert to clean Markdown using ReverseMarkdown
             var htmlBuilder = new StringBuilder();
@@ -184,8 +197,9 @@ namespace OneNoteMarkdownExporter.Services
             bool inBulletList = false;
             bool inNumberedList = false;
 
-            foreach (var oe in elements)
+            for (var index = 0; index < elements.Count; index++)
             {
+                var oe = elements[index];
                 var listElement = oe.Element(_ns + "List");
                 bool isBullet = listElement?.Element(_ns + "Bullet") != null;
                 bool isNumbered = listElement?.Element(_ns + "Number") != null;
@@ -216,6 +230,24 @@ namespace OneNoteMarkdownExporter.Services
                         if (inNumberedList) { html.AppendLine("</ol>"); inNumberedList = false; }
                     }
                     // If no content, just skip - don't close the list
+                }
+
+                if (hasContent
+                    && !isBullet
+                    && !isNumbered
+                    && !inBulletList
+                    && !inNumberedList
+                    && IsCodeParagraph(oe))
+                {
+                    var codeLines = new List<string> { GetCodeParagraphText(oe) };
+                    while (index + 1 < elements.Count && IsCodeParagraph(elements[index + 1]))
+                    {
+                        codeLines.Add(GetCodeParagraphText(elements[++index]));
+                    }
+
+                    var code = System.Net.WebUtility.HtmlEncode(string.Join("\n", codeLines));
+                    html.AppendLine(ConvertOneNoteStylesToHtml($"<pre><code>{code}</code></pre>", inTable: false));
+                    continue;
                 }
 
                 // Only process if it has content or is a list item
@@ -341,8 +373,9 @@ namespace OneNoteMarkdownExporter.Services
 
             if (string.IsNullOrEmpty(rawText)) return "";
 
-            var html = ConvertOneNoteStylesToHtml(rawText, inTable);
             var style = t.Attribute("style")?.Value ?? "";
+            var isCode = IsCodeFont(style) || IsCodeQuickStyle(t.Parent);
+            var html = ConvertOneNoteStylesToHtml(isCode ? $"<code>{rawText}</code>" : rawText, inTable);
 
             if (style.Contains("font-weight:bold"))
             {
@@ -382,6 +415,10 @@ namespace OneNoteMarkdownExporter.Services
                     && textDecoration.Contains("line-through", StringComparison.OrdinalIgnoreCase))
                 {
                     tags.Add("del");
+                }
+                if (styles.TryGetValue("font-family", out var fontFamily) && IsCodeFontFamily(fontFamily))
+                {
+                    tags.Add("code");
                 }
 
                 if (tags.Count == 0)
@@ -539,6 +576,118 @@ namespace OneNoteMarkdownExporter.Services
             }
 
             return result;
+        }
+
+        private bool IsCodeParagraph(XElement oe)
+        {
+            if (oe.Element(_ns + "List") != null
+                || oe.Element(_ns + "Table") != null
+                || oe.Element(_ns + "Image") != null)
+            {
+                return false;
+            }
+
+            var textElements = oe.Elements(_ns + "T").ToList();
+            if (textElements.Count == 0
+                || !IsCodeQuickStyle(oe) && !textElements.All(IsCodeTextElement))
+            {
+                return false;
+            }
+
+            return oe.Elements(_ns + "OEChildren")
+                .SelectMany(children => children.Elements(_ns + "OE"))
+                .All(IsCodeParagraph);
+        }
+
+        private bool IsCodeQuickStyle(XElement? element)
+        {
+            var index = element?.Attribute("quickStyleIndex")?.Value;
+            return index != null && _codeQuickStyleIndices.Contains(index);
+        }
+
+        private bool IsCodeTextElement(XElement textElement)
+        {
+            if (IsCodeFont(textElement.Attribute("style")?.Value ?? ""))
+            {
+                return true;
+            }
+
+            var cdata = textElement.Nodes().OfType<XCData>().FirstOrDefault();
+            var rawText = cdata?.Value ?? textElement.Value;
+            var fragment = new HtmlAgilityPack.HtmlDocument();
+            fragment.LoadHtml(rawText);
+
+            var textNodes = fragment.DocumentNode.Descendants()
+                .OfType<HtmlTextNode>()
+                .Where(node => !string.IsNullOrWhiteSpace(HtmlEntity.DeEntitize(node.InnerText)))
+                .ToList();
+
+            return textNodes.Count > 0
+                && textNodes.All(node => node.Ancestors("span")
+                    .Any(span => IsCodeFont(span.GetAttributeValue("style", ""))));
+        }
+
+        private string GetCodeParagraphText(XElement oe)
+        {
+            var lines = new List<string>();
+            AppendCodeParagraphLines(oe, lines);
+            return string.Join("\n", lines);
+        }
+
+        private void AppendCodeParagraphLines(XElement oe, List<string> lines)
+        {
+            var textElements = oe.Elements(_ns + "T").ToList();
+            if (textElements.Count > 0)
+            {
+                var text = new StringBuilder();
+                foreach (var textElement in textElements)
+                {
+                    var cdata = textElement.Nodes().OfType<XCData>().FirstOrDefault();
+                    var rawText = cdata?.Value ?? textElement.Value;
+                    var fragment = new HtmlAgilityPack.HtmlDocument();
+                    fragment.LoadHtml(rawText);
+                    AppendCodeText(fragment.DocumentNode, text);
+                }
+
+                lines.Add(text.ToString());
+            }
+
+            foreach (var child in oe.Elements(_ns + "OEChildren").SelectMany(children => children.Elements(_ns + "OE")))
+            {
+                AppendCodeParagraphLines(child, lines);
+            }
+        }
+
+        private static void AppendCodeText(HtmlNode node, StringBuilder text)
+        {
+            foreach (var child in node.ChildNodes)
+            {
+                if (child.Name == "br")
+                {
+                    text.Append('\n');
+                }
+                else if (child.NodeType == HtmlNodeType.Text)
+                {
+                    text.Append(HtmlEntity.DeEntitize(child.InnerText));
+                }
+                else
+                {
+                    AppendCodeText(child, text);
+                }
+            }
+        }
+
+        private static bool IsCodeFont(string style)
+        {
+            var styles = ParseStyles(style);
+            return styles.TryGetValue("font-family", out var fontFamily) && IsCodeFontFamily(fontFamily);
+        }
+
+        private static bool IsCodeFontFamily(string fontFamily)
+        {
+            return fontFamily.Split(',')
+                .Select(name => name.Trim().Trim('\'', '"'))
+                .Any(name => name.Equals("Consolas", StringComparison.OrdinalIgnoreCase));
         }
 
         private void ProcessImage(XElement image, StringBuilder html)
